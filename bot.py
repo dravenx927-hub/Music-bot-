@@ -26,7 +26,7 @@ EMOJI_CHECK = '<tg-emoji emoji-id="5400219504049409104">✔️</tg-emoji>'
 EMOJI_PIN = '<tg-emoji emoji-id="5226858719718953055">📌</tg-emoji>'
 EMOJI_CROWN = '<tg-emoji emoji-id="5226858719718953055">👑</tg-emoji>' 
 
-# --- DATABASE SETUP ---
+# --- DATABASE SETUP (Deployka /data folder) ---
 def setup_db():
     conn = sqlite3.connect('/data/music_bot.db')
     c = conn.cursor()
@@ -62,7 +62,7 @@ def search_youtube(query):
         print(f"SEARCH ERROR: {e}")
         return []
 
-# --- DOWNLOAD (CLOUD READY) ---
+# --- DOWNLOAD (Deployka /data folder) ---
 def download_and_convert(video_id, title, artist, thumb_url):
     ydl_opts = {
         'format': 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
@@ -71,7 +71,7 @@ def download_and_convert(video_id, title, artist, thumb_url):
             'preferredcodec': 'mp3',
             'preferredquality': '128',
         }],
-        'outtmpl': f'downloads/{video_id}.%(ext)s',
+        'outtmpl': f'/data/downloads/{video_id}.%(ext)s',
         'quiet': True,
         'noprogress': True, 
         'nocheckcertificate': True,
@@ -100,7 +100,7 @@ def download_and_convert(video_id, title, artist, thumb_url):
             
         return filename
     except Exception as e:
-        print(f"❌ ASLI DOWNLOAD ERROR: {e}")
+        print(f"❌ DOWNLOAD ERROR: {e}")
         return None
 
 # --- AUTO TRENDING ---
@@ -111,62 +111,42 @@ async def auto_trending(context: ContextTypes.DEFAULT_TYPE):
         try:
             file_path = download_and_convert(res['id'], res['title'], res['artist'], res['thumb'])
             if not file_path or not os.path.exists(file_path): return
-            
-            # Premium Font for Auto Trending
-            caption_text = (
-                f"{EMOJI_MUSIC} <b>𝐀𝐮𝐭𝐨-𝐓𝐫𝐞𝐧𝐝𝐢𝐧𝐠 𝐇𝐢𝐭</b>\n"
-                f"🎤 <i>{res['title']}</i>\n"
-                f"{EMOJI_HEADPHONE} {res['artist']}\n\n"
-                f"{EMOJI_FIRE} <b>𝐓𝐫𝐞𝐧𝐝𝐢𝐧𝐠 𝐍𝐨𝐰!</b>"
-            )
+            caption_text = f"{EMOJI_MUSIC} <b>{res['title']}</b>\n{EMOJI_HEADPHONE} <i>{res['artist']}</i>\n\n{EMOJI_FIRE} <b>Auto-Trending!</b>"
             with open(file_path, 'rb') as audio:
                 await context.bot.send_audio(chat_id=OWNER_ID, audio=audio, title=res['title'], performer=res['artist'], caption=caption_text, parse_mode='HTML')
             os.remove(file_path)
         except Exception as e: print(f"Auto Post Error: {e}")
 
-# --- MANUAL POST COMMAND (CHANNEL + BOT) ---
+# --- MANUAL POST COMMAND ---
 async def post_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != OWNER_ID: return
-    await update.message.reply_text(f"{EMOJI_CROWN} <b>𝐀𝐝𝐦𝐢𝐧: 𝐅𝐞𝐭𝐜𝐡𝐢𝐧𝐠 𝐬𝐨𝐧𝐠𝐬...</b>", parse_mode='HTML')
+    await update.message.reply_text(f"{EMOJI_CROWN} <b>Admin: Fetching songs...</b>", parse_mode='HTML')
     
     results = search_youtube("Trending Music 2024")
     if results:
-        for res in results[:2]: # Sends 2 songs
+        for res in results[:2]: 
             try:
                 file_path = download_and_convert(res['id'], res['title'], res['artist'], res['thumb'])
                 if not file_path or not os.path.exists(file_path): continue
-                
-                # Premium Font for Channel & User
-                caption_text = (
-                    f"{EMOJI_MUSIC} <b>𝐀𝐮𝐫𝐚 𝐌𝐮𝐬𝐢𝐜 𝐄𝐱𝐜𝐥𝐮𝐬𝐢𝐯𝐞</b>\n"
-                    f"🎤 <i>{res['title']}</i>\n"
-                    f"{EMOJI_HEADPHONE} {res['artist']}\n\n"
-                    f"{EMOJI_SPARKLE} <b>𝟑𝟐𝟎𝐤𝐛𝐩𝐬 𝐐𝐮𝐚𝐥𝐢𝐭𝐲</b>"
-                )
-                
-                # Send to Bot (User)
+                caption_text = f"{EMOJI_MUSIC} <b>{res['title']}</b>\n{EMOJI_HEADPHONE} <i>{res['artist']}</i>"
                 with open(file_path, 'rb') as audio:
                     await update.message.reply_audio(audio=audio, title=res['title'], performer=res['artist'], caption=caption_text, parse_mode='HTML')
-                
-                # Send to Channel
                 try:
                     with open(file_path, 'rb') as audio:
                         await context.bot.send_audio(chat_id=CHANNEL_ID, audio=audio, title=res['title'], performer=res['artist'], caption=caption_text, parse_mode='HTML')
-                except Exception as e:
-                    print(f"Channel Post Error: {e}")
-                    
+                except: pass
                 os.remove(file_path)
                 await asyncio.sleep(3)
             except Exception as e: 
                 await update.message.reply_text(f"❌ Error: {e}")
 
-# --- START COMMAND (PREMIUM FONT) ---
+# --- START COMMAND ---
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        f"{EMOJI_MUSIC} <b>𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐭𝐨 𝐀𝐮𝐫𝐚 𝐌𝐮𝐬𝐢𝐜 𝐁𝐨𝐭!</b>\n\n"
+        f"{EMOJI_MUSIC} <b>Welcome to 𝐀𝐮𝐫𝐚 𝐌𝐮𝐬𝐢𝐜 𝐁𝐨𝐭!</b>\n\n"
         f"<i>Send me any song name or link.</i>\n"
-        f"{EMOJI_PIN} /mymusic - 𝐘𝐨𝐮𝐫 𝐒𝐨𝐧𝐠𝐬\n"
-        f"{EMOJI_CROWN} /post - 𝐀𝐝𝐦𝐢𝐧 𝐎𝐧𝐥𝐲",
+        f"{EMOJI_PIN} /mymusic - Your Songs\n"
+        f"{EMOJI_CROWN} /post - Admin Only",
         parse_mode='HTML'
     )
 
@@ -174,7 +154,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.message.text
     if "youtube.com" in query or "youtu.be" in query:
-        await update.message.reply_text(f"{EMOJI_DOWNLOAD} <b>𝐏𝐫𝐨𝐜𝐞𝐬𝐬𝐢𝐧𝐠 𝐥𝐢𝐧𝐤...</b>", parse_mode='HTML')
+        await update.message.reply_text(f"{EMOJI_DOWNLOAD} <b>Processing link...</b>", parse_mode='HTML')
         video_id = None
         if "youtu.be/" in query: video_id = query.split("youtu.be/")[1].split("?")[0]
         elif "watch?v=" in query: video_id = query.split("watch?v=")[1].split("&")[0]
@@ -192,9 +172,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if not file_path:
                  await update.message.reply_text("❌ Download failed. Try again.")
                  return
-            
             caption_text = f"{EMOJI_MUSIC} <b>{title}</b>\n{EMOJI_HEADPHONE} <i>{artist}</i>"
-            
             with open(file_path, 'rb') as audio:
                 sent_msg = await update.message.reply_audio(audio=audio, title=title, performer=artist, caption=caption_text, parse_mode='HTML')
                 conn = sqlite3.connect('/data/music_bot.db')
@@ -207,7 +185,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(f"❌ Error: {e}")
         return
 
-    await update.message.reply_text(f"{EMOJI_DOWNLOAD} <b>𝐒𝐞𝐚𝐫𝐜𝐡𝐢𝐧𝐠...</b>", parse_mode='HTML')
+    await update.message.reply_text(f"{EMOJI_DOWNLOAD} <b>Searching...</b>", parse_mode='HTML')
     results = search_youtube(query)
     if not results:
         await update.message.reply_text("❌ No songs found.")
@@ -235,30 +213,28 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("❌ Details not found.")
             return
         title, artist, thumb_url = row[0], row[1], row[2]
-        await query.edit_message_text(f"{EMOJI_DOWNLOAD} <b>𝐂𝐨𝐧𝐯𝐞𝐫𝐭𝐢𝐧𝐠...</b>", parse_mode='HTML')
+        await query.edit_message_text(f"{EMOJI_DOWNLOAD} <b>Converting...</b>", parse_mode='HTML')
         try:
             file_path = download_and_convert(video_id, title, artist, thumb_url)
             if not file_path:
                  await query.edit_message_text("❌ Download failed. Try again.")
                  return
-            
             caption_text = f"{EMOJI_MUSIC} <b>{title}</b>\n{EMOJI_HEADPHONE} <i>{artist}</i>"
-            
             with open(file_path, 'rb') as audio:
                 sent_msg = await query.message.reply_audio(audio=audio, title=title, performer=artist, caption=caption_text, parse_mode='HTML')
-                conn = sqlite3.connect('music_bot.db')
+                conn = sqlite3.connect('/data/music_bot.db')
                 c = conn.cursor()
                 c.execute("INSERT INTO my_music VALUES (?, ?, ?, ?)", (query.from_user.id, title, artist, sent_msg.audio.file_id))
                 conn.commit()
                 conn.close()
             os.remove(file_path)
-            await query.edit_message_text(f"{EMOJI_CHECK} <b>𝐃𝐨𝐧𝐞!</b>", parse_mode='HTML')
+            await query.edit_message_text(f"{EMOJI_CHECK} <b>Done!</b>", parse_mode='HTML')
         except Exception as e:
             await query.edit_message_text(f"❌ Error: {e}")
 
 # --- MY MUSIC ---
 async def my_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    conn = sqlite3.connect('music_bot.db')
+    conn = sqlite3.connect('/data/music_bot.db')
     c = conn.cursor()
     c.execute("SELECT song_title, artist, file_id FROM my_music WHERE user_id = ?", (update.effective_user.id,))
     rows = c.fetchall()
@@ -273,7 +249,10 @@ async def my_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # --- MAIN ---
 def main():
     setup_db()
-    os.makedirs('/tmp/downloads', exist_ok=True)
+    # Create data folders for Deployka
+    os.makedirs('/data', exist_ok=True)
+    os.makedirs('/data/downloads', exist_ok=True)
+    
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("mymusic", my_music))
