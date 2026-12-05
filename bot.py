@@ -4,6 +4,7 @@ import requests
 import yt_dlp
 import asyncio
 import threading
+import subprocess
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
@@ -11,7 +12,7 @@ from mutagen.mp3 import MP3
 from mutagen.id3 import ID3, APIC, TIT2, TPE1
 
 # --- CONFIGURATION ---
-BOT_TOKEN = "9030279723:AAE4PkbH2yef4A57kqcMhbu7vzYJPNcyrro" # Naya Token
+BOT_TOKEN = "9030279723:AAE4PkbH2yef4A57kqcMhbu7vzYJPNcyrro" 
 OWNER_ID = 8409011251  
 CHANNEL_ID = -1001004367752239 
 
@@ -35,7 +36,7 @@ EMOJI_HEADPHONE = '<tg-emoji emoji-id="5224377117680091430">🎧</tg-emoji>'
 EMOJI_SPARKLE = '<tg-emoji emoji-id="5465198064270589308">✨</tg-emoji>'
 EMOJI_CHECK = '<tg-emoji emoji-id="5400219504049409104">✔️</tg-emoji>'
 EMOJI_PIN = '<tg-emoji emoji-id="5226858719718953055">📌</tg-emoji>'
-EMOJI_CROWN = '<tg-emoji emoji-id="5226858719718953055">👑</tg-emoji>' 
+EMOJI_CROWN = '<tg-emoji emoji-id="5226859718953055">👑</tg-emoji>' 
 
 # --- DATABASE SETUP (/data folder) ---
 def setup_db():
@@ -49,7 +50,7 @@ def setup_db():
 # --- SEARCH ---
 def search_youtube(query):
     try:
-        ydl_opts = {'quiet': True, 'extract_flat': True, 'js_runtimes': {'deno': {}}}
+        ydl_opts = {'quiet': True, 'extract_flat': True}
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(f"ytsearch5:{query} song", download=False)
         
@@ -73,8 +74,11 @@ def search_youtube(query):
         print(f"SEARCH ERROR: {e}")
         return []
 
-# --- DOWNLOAD (/data folder) ---
+# --- DOWNLOAD (FIXED FOR DEPLOYKA FFMPEG) ---
 def download_and_convert(video_id, title, artist, thumb_url):
+    # static-ffmpeg ka path set karo (Deployka pe isse download hoga)
+    ffmpeg_path = '/data/ffmpeg' 
+    
     ydl_opts = {
         'format': 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
         'postprocessors': [{
@@ -86,12 +90,12 @@ def download_and_convert(video_id, title, artist, thumb_url):
         'quiet': True,
         'noprogress': True, 
         'nocheckcertificate': True,
-        'js_runtimes': {'deno': {}},
         'concurrent_fragment_downloads': 1, 
         'http_chunk_size': 1048576,
-        'retries': 50, 
-        'fragment_retries': 50,
+        'retries': 20, 
+        'fragment_retries': 20,
         'socket_timeout': 60, 
+        'ffmpeg_location': ffmpeg_path, # FFmpeg path add kiya
     }
     
     try:
@@ -174,7 +178,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("❌ Invalid link.")
             return
         try:
-            ydl_opts = {'quiet': True, 'js_runtimes': {'deno': {}}}
+            ydl_opts = {'quiet': True}
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(f'https://www.youtube.com/watch?v={video_id}', download=False)
                 title, artist = info.get('title'), info.get('uploader')
@@ -263,11 +267,22 @@ def main():
     os.makedirs('/data', exist_ok=True)
     os.makedirs('/data/downloads', exist_ok=True)
     
+    # Static FFmpeg setup
+    try:
+        import static_ffmpeg
+        static_ffmpeg.add_paths()
+        # FFmpeg binary ko /data me copy karo taaki path set rahe
+        ffmpeg_bin = static_ffmpeg.run.get_or_fetch_platform_executables_else_raise()[0]
+        subprocess.run(['cp', ffmpeg_bin, '/data/ffmpeg'])
+        subprocess.run(['chmod', '+x', '/data/ffmpeg'])
+        print("FFmpeg copied to /data/ffmpeg")
+    except Exception as e:
+        print(f"FFmpeg setup error: {e}")
+    
     # Start Flask server
     threading.Thread(target=run_flask, daemon=True).start()
     
-    # Auto delete webhook to prevent conflict
-    print("Deleting Webhook to avoid conflict...")
+    # Delete Webhook to prevent conflict
     requests.get(f"https://api.telegram.org/bot{BOT_TOKEN}/deleteWebhook?drop_pending_updates=true")
     
     telegram_app = Application.builder().token(BOT_TOKEN).build()
