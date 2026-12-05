@@ -28,7 +28,7 @@ EMOJI_CROWN = '<tg-emoji emoji-id="5226858719718953055">👑</tg-emoji>'
 
 # --- DATABASE SETUP ---
 def setup_db():
-    conn = sqlite3.connect('/tmp/music_bot.db')
+    conn = sqlite3.connect('/data/music_bot.db')
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS my_music (user_id INTEGER, song_title TEXT, artist TEXT, file_id TEXT)''')
     c.execute('''CREATE TABLE IF NOT EXISTS cache (video_id TEXT PRIMARY KEY, title TEXT, artist TEXT, thumb TEXT)''')
@@ -44,7 +44,7 @@ def search_youtube(query):
         
         results = []
         if 'entries' in info:
-            conn = sqlite3.connect('/tmp/music_bot.db')
+            conn = sqlite3.connect('/data/music_bot.db')
             c = conn.cursor()
             for entry in info['entries']:
                 video_id = entry.get('id')
@@ -197,7 +197,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             with open(file_path, 'rb') as audio:
                 sent_msg = await update.message.reply_audio(audio=audio, title=title, performer=artist, caption=caption_text, parse_mode='HTML')
-                conn = sqlite3.connect('/tmp/music_bot.db')
+                conn = sqlite3.connect('/data/music_bot.db')
                 c = conn.cursor()
                 c.execute("INSERT INTO my_music VALUES (?, ?, ?, ?)", (update.effective_user.id, title, artist, sent_msg.audio.file_id))
                 conn.commit()
@@ -226,7 +226,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = query.data.split('|')
     if data[0] == 'dl':
         video_id = data[1]
-        conn = sqlite3.connect('/tmp/music_bot.db')
+        conn = sqlite3.connect('/data/music_bot.db')
         c = conn.cursor()
         c.execute("SELECT title, artist, thumb FROM cache WHERE video_id = ?", (video_id,))
         row = c.fetchone()
@@ -273,7 +273,7 @@ async def my_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # --- MAIN ---
 def main():
     setup_db()
-    os.makedirs('downloads', exist_ok=True)
+    os.makedirs('/tmp/downloads', exist_ok=True)
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("mymusic", my_music))
