@@ -3,17 +3,27 @@ import sqlite3
 import requests
 import yt_dlp
 import asyncio
+import threading
+from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 from mutagen.mp3 import MP3
 from mutagen.id3 import ID3, APIC, TIT2, TPE1
 
 # --- CONFIGURATION ---
-BOT_TOKEN = "9030279723:AAE4PkbH2yef4A57kqcMhbu7vzYJPNcyrro"
-API_ID = 34434775
-API_HASH = "4eb2126c356396dec14ba961be9d2636"
+BOT_TOKEN = "9030279723:AAE4PkbH2yef4A57kqcMhbu7vzYJPNcyrro" # New Token
 OWNER_ID = 8409011251  
 CHANNEL_ID = -1001004367752239 
+
+# --- FLASK APP (For Deployka) ---
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return "Bot is Alive!"
+
+def run_flask():
+    app.run(host='0.0.0.0', port=8080)
 
 # --- PREMIUM EMOJIS ---
 EMOJI_MUSIC = '<tg-emoji emoji-id="5217933090483098080">🎵</tg-emoji>'
@@ -26,7 +36,7 @@ EMOJI_CHECK = '<tg-emoji emoji-id="5400219504049409104">✔️</tg-emoji>'
 EMOJI_PIN = '<tg-emoji emoji-id="5226858719718953055">📌</tg-emoji>'
 EMOJI_CROWN = '<tg-emoji emoji-id="5226858719718953055">👑</tg-emoji>' 
 
-# --- DATABASE SETUP (Deployka /data folder) ---
+# --- DATABASE SETUP (/data folder) ---
 def setup_db():
     conn = sqlite3.connect('/data/music_bot.db')
     c = conn.cursor()
@@ -62,7 +72,7 @@ def search_youtube(query):
         print(f"SEARCH ERROR: {e}")
         return []
 
-# --- DOWNLOAD (Deployka /data folder) ---
+# --- DOWNLOAD (/data folder) ---
 def download_and_convert(video_id, title, artist, thumb_url):
     ydl_opts = {
         'format': 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
@@ -249,9 +259,14 @@ async def my_music(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # --- MAIN ---
 def main():
     setup_db()
-    # Create data folders for Deployka
     os.makedirs('/data', exist_ok=True)
     os.makedirs('/data/downloads', exist_ok=True)
+    
+    # Start Flask server
+    threading.Thread(target=run_flask, daemon=True).start()
+    
+    # Auto delete webhook to prevent conflict
+    requests.get(f"https://api.telegram.org/bot{BOT_TOKEN}/deleteWebhook?drop_pending_updates=true")
     
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
