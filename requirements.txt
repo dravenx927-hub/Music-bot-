@@ -3,3 +3,4 @@ yt-dlp
 requests
 mutagen
 Flask
+static-ffmpeg
